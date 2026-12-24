@@ -1,3 +1,13 @@
 #!/bin/sh
-# Needs mono-mcs. Output runs on Windows 10/11 with nothing to install.
-cd "$(dirname "$0")" && mcs -optimize -target:exe -out:WoT-Loading-Doctor.exe -resource:WoT-Loading-Doctor.ps1,doctor.ps1 Launcher.cs
+# Builds on Linux: needs mono-mcs, curl and unzip. On Windows use build.bat.
+set -e
+cd "$(dirname "$0")"
+V=1.0.3; P=microsoft.netframework.referenceassemblies.net45
+if [ ! -d refs ]; then
+  curl -fsSL -o refs.zip "https://api.nuget.org/v3-flatcontainer/$P/$V/$P.$V.nupkg"
+  unzip -q refs.zip -d refs && rm refs.zip
+fi
+D=refs/build/.NETFramework/v4.5
+R="-langversion:5 -optimize -target:winexe -nostdlib -noconfig -lib:$D -r:mscorlib.dll,System.dll,System.Core.dll,System.Windows.Forms.dll,System.Drawing.dll,System.Management.dll"
+mcs $R -out:WoT-Loading-Doctor.exe src/Doctor.cs src/Common.cs
+mcs $R -out:WoT-Garage-Booster.exe src/Booster.cs src/Common.cs

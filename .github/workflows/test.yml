@@ -1,0 +1,25 @@
+name: Test on Windows
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [idle, loop, none, booster]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the published apps against a stand-in game
+        shell: powershell
+        run: ./test/run.ps1 -Part ${{ matrix.part }}
+      - name: Source builds with the Windows compiler
+        shell: cmd
+        run: build.bat
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.part }}
+          path: out
