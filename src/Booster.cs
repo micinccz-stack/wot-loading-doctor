@@ -294,6 +294,7 @@ class BoosterForm : Form
         }
         catch (Exception) { }
         EndRun("In the garage after " + Clock(sec) + ".");
+        clock.Text = Clock(sec);     // the last tick can be a moment behind
         ShowTimes();
     }
 
