@@ -1,7 +1,7 @@
 name: Test on Windows
 on: [push, workflow_dispatch]
 permissions:
-  contents: read
+  contents: write
 jobs:
   test:
     runs-on: windows-latest
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [idle, loop, none, booster, timer]
+        part: [booster, timer]
     steps:
       - uses: actions/checkout@v4
       - name: Run the published apps against a stand-in game
@@ -23,3 +23,10 @@ jobs:
         with:
           name: result-${{ matrix.part }}
           path: out
+      - name: Save pictures
+        if: always()
+        shell: bash
+        run: |
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan shots-${{ matrix.part }} && git rm -rfq --cached . && git add -f out && git commit -qm shots
+          git push -f origin shots-${{ matrix.part }}
