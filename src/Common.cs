@@ -87,7 +87,7 @@ class ModInfo
 
 static class Game
 {
-    public const string Exe = "WorldOfTanks.exe";
+    public const string Exe = "WorldOfTanks.exe", TimerFile = "load_timer.wotmod";
 
     // The small starter and the real client share one name; the client is the bigger one.
     public static Row Running()
@@ -170,7 +170,7 @@ static class Game
                     if (!Regex.IsMatch(name, @"^\d+(\.\d+)+$") || (m.Version != "" && name != m.Version)) continue;
                     m.Folders.Add(d);
                     m.Files.AddRange(new DirectoryInfo(d).GetFiles("*", SearchOption.AllDirectories)
-                        .Where(f => !f.Name.StartsWith("readme", StringComparison.OrdinalIgnoreCase)));
+                        .Where(f => !f.Name.StartsWith("readme", StringComparison.OrdinalIgnoreCase) && f.Name != TimerFile));   // our own timer is not worth reporting
                 }
         }
         catch (Exception) { }

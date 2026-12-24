@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [idle, loop, none, booster]
+        part: [idle, loop, none, booster, timer]
     steps:
       - uses: actions/checkout@v4
       - name: Run the published apps against a stand-in game

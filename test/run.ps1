@@ -58,4 +58,20 @@ $times = Get-Content "$env:APPDATA\WoTGarageBooster\times.txt"; $times
 Check 'booster recorded the time' ($times -match '\|boost\|mods on\|\d+$')
 Stop-Fake
 }
+if ($Part -eq 'timer') {
+$t = "$g\mods\2.0.0.0\load_timer.wotmod"
+Start-Process .\WoT-Garage-Booster.exe "--timer on `"$g`"" -Wait
+Check 'load timer installed unchanged' ((Test-Path $t) -and (Get-FileHash $t).Hash -eq (Get-FileHash load_timer.wotmod).Hash)
+$c = New-Item -ItemType Directory -Force "$g\mods\configs\load_timer"
+Copy-Item test\last_start.txt $c
+Set-Content "$c\delay.txt" 'mod_battle_stats'
+$p = Start-Process .\WoT-Garage-Booster.exe "--times `"$g`" `"$out\times.png`"" -PassThru -Wait
+Check 'load times window opens' ($p.ExitCode -eq 0 -and (Test-Path "$out\times.png"))
+Start-Process .\WoT-Garage-Booster.exe "--timer off `"$g`"" -Wait
+Check 'load timer removed, other mods kept' (-not (Test-Path $t) -and (Test-Path "$g\mods\2.0.0.0\test.wotmod"))
+Invoke-WebRequest https://www.python.org/ftp/python/2.7.18/python-2.7.18.amd64.msi -OutFile py.msi
+Start-Process msiexec '/i py.msi /qn TARGETDIR=C:\py27 ADDLOCAL=DefaultFeature' -Wait
+& C:\py27\python.exe test\test_mod.py
+Check 'mod works with Python 2.7 on Windows' ($LASTEXITCODE -eq 0)
+}
 if ($script:failed) { exit 1 }

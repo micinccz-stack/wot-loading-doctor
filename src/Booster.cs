@@ -2,6 +2,7 @@
 //  - reads the files the garage needs into memory (Windows keeps them cached)
 //  - can switch all mods off and on again (moves them to a backup folder)
 //  - times each start, so you can see whether it helps on this PC
+//  - can install the load timer, a small mod that measures each part in ms (Times.cs, mod/load_timer.py)
 // It does not modify game files or touch the running game.
 using System;
 using System.Collections.Generic;
@@ -136,7 +137,7 @@ class BoosterForm : Form
     readonly Label folder = Ui.Label("", 9, Ui.Dim), status = Ui.Label("Looking for the game...", 11, Ui.Text), clock = Ui.Label("0:00", 26, Ui.Text, true), times = Ui.Label("", 9, Ui.Dim);
     readonly ProgressBar bar = new ProgressBar();
     readonly CardList cards = new CardList();
-    readonly Button boost, plain, garage, cancel, change, mods;
+    readonly Button boost, plain, garage, cancel, change, mods, timerMod, showTimes;
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly Stopwatch watch = new Stopwatch();
     string root, kind = "";
@@ -155,12 +156,14 @@ class BoosterForm : Form
         cancel = Ui.Button("Cancel", false, delegate { stop = true; EndRun("Cancelled. Nothing was recorded."); });
         change = Ui.Button("Choose game folder", false, delegate { Pick(); });
         mods = Ui.Button("Switch mods off", false, delegate { ToggleMods(); });
-        garage.Visible = cancel.Visible = false;
+        timerMod = Ui.Button("Install load timer", false, delegate { ToggleTimer(); });
+        showTimes = Ui.Button("Show load times", false, delegate { ShowLoadTimes(); });
+        garage.Visible = cancel.Visible = timerMod.Enabled = showTimes.Enabled = false;
         boost.Enabled = plain.Enabled = mods.Enabled = false;
         bar.Dock = DockStyle.Fill; bar.Height = Ui.Px(8); bar.Margin = new Padding(0, Ui.Px(4), 0, Ui.Px(8));
         status.Dock = DockStyle.Fill;
         Controls.Add(Ui.Stack(8, Ui.Label("WoT Garage Booster", 18, Ui.Accent, true), folder, status, Ui.Flow(boost, plain, garage, cancel),
-            Ui.Flow(mods, change), clock, bar, times, cards));
+            Ui.Flow(timerMod, showTimes, mods, change), clock, bar, times, cards));
         timer.Interval = 250;
         timer.Tick += delegate { clock.Text = Clock(watch.Elapsed.TotalSeconds); };
         ShowTimes();
@@ -208,7 +211,10 @@ class BoosterForm : Form
                 .Where(x => x.MB > 500 && !Regex.IsMatch(x.Key, "^(WorldOfTanks|Memory Compression|svchost|explorer|dwm|MsMpEng|vmmem.*|System)$", RegexOptions.IgnoreCase))
                 .OrderByDescending(x => x.MB).Take(5).Select(x => x.Key + " " + x.MB + " MB"));
 
+            bool timerOn = LoadTimer.Installed(root), measured = File.Exists(LoadTimer.ResultFile(root));
+
             List<Card> c = new List<Card>();
+            if (!timerOn && !off) c.Add(new Card { Tag = "START HERE", Color = Ui.Accent, Title = "Install the load timer to see what is slow", Why = "A small mod that measures each part of loading in milliseconds.", Fix = "Install it, start the game, go into the garage, then press \"Show load times\". You can also delay slow mods there." });
             if (k == "HDD") c.Add(new Card { Tag = "BIGGEST WIN", Color = Ui.Red, Title = "Move the game to an SSD", Why = "It is on a hard disk now.", Fix = "This helps far more than anything a program can do. Until then, the boost should help most on a PC like this." });
             if (m.Files.Count > 0) c.Add(new Card { Tag = "WORTH TRYING", Color = Ui.Yellow, Title = "Switch mods off", Why = m.Files.Count + " mod files are loaded on every start.", Fix = "Compare the time with and without them. The button above moves them to a backup folder and can put them back." });
             if (off) c.Add(new Card { Tag = "NOTE", Color = Ui.Yellow, Title = "Your mods are switched off", Why = "They are in the folder " + ModSwitch.BackupName + ".", Fix = "Use \"Switch mods on\" to put them back." });
@@ -223,6 +229,8 @@ class BoosterForm : Form
                 cards.Set(c);
                 mods.Text = off ? "Switch mods on" : "Switch mods off";
                 mods.Enabled = off || m.Files.Count > 0;
+                timerMod.Text = timerOn ? "Remove load timer" : "Install load timer";
+                timerMod.Enabled = !off; showTimes.Enabled = measured;
                 boost.Enabled = plain.Enabled = true;
                 status.Text = "Ready.";
                 if (autoShot != null) Launch(true);
@@ -238,12 +246,30 @@ class BoosterForm : Form
         SetRoot(root);
     }
 
+    void ToggleTimer()
+    {
+        if (Game.Running() != null) { MessageBox.Show(this, "Close World of Tanks first.", Text); return; }
+        try
+        {
+            if (!LoadTimer.Installed(root)) LoadTimer.Install(root);
+            else if (LoadTimer.Delayed(root).Count == 0 || MessageBox.Show(this, "Without the load timer your delayed mods load at the normal time again. Remove it?", Text, MessageBoxButtons.YesNo) == DialogResult.Yes) LoadTimer.Remove(root);
+        }
+        catch (Exception e) { MessageBox.Show(this, "Could not change the load timer: " + e.Message, Text); }
+        SetRoot(root);
+    }
+
+    void ShowLoadTimes()
+    {
+        try { using (TimesForm f = new TimesForm(root)) f.ShowDialog(this); }
+        catch (Exception e) { MessageBox.Show(this, "Could not read the load times: " + e.Message, Text); }
+    }
+
     void Launch(bool useBoost)
     {
         if (Game.Running() != null) { status.Text = "World of Tanks is already running. Close it first."; return; }
         boosted = useBoost; stop = false;
         boost.Visible = plain.Visible = false; cancel.Visible = true;
-        mods.Enabled = change.Enabled = false;
+        mods.Enabled = change.Enabled = timerMod.Enabled = false;
         bar.Value = 0;
         watch.Restart(); timer.Start();
         string dir = root;
@@ -306,6 +332,8 @@ class BoosterForm : Form
         boost.Visible = plain.Visible = true;
         mods.Enabled = mods.Text == "Switch mods on" || Game.Mods(root).Files.Count > 0;
         change.Enabled = true;
+        timerMod.Enabled = !ModSwitch.IsOff(root);
+        showTimes.Enabled = File.Exists(LoadTimer.ResultFile(root));
     }
 
     void ShowTimes()
@@ -331,7 +359,20 @@ static class Program
             try { if (args[1] == "off") ModSwitch.Off(args[2]); else ModSwitch.On(args[2]); return 0; }
             catch (Exception) { return 1; }
         }
+        // --timer on|off FOLDER and --times FOLDER SCREENSHOT: also for the automatic test.
+        if (args.Length == 3 && args[0] == "--timer")
+        {
+            try { if (args[1] == "on") LoadTimer.Install(args[2]); else LoadTimer.Remove(args[2]); return 0; }
+            catch (Exception) { return 1; }
+        }
         Ui.Init();
+        if (args.Length == 3 && args[0] == "--times")
+        {
+            TimesForm f = new TimesForm(args[1]);
+            f.Shown += delegate { f.Refresh(); Ui.Shot(f, args[2]); f.Close(); };
+            Application.Run(f);
+            return 0;
+        }
         Application.Run(new BoosterForm(args));
         return Environment.ExitCode;
     }

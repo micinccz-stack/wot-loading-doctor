@@ -1,0 +1,15 @@
+# WoT Load Timer 1.0, all times in ms, longest first
+time	1798000000
+finished	1
+last	FINISH_LOADING_VEHICLE
+total	27450.0	Login accepted until garage ready
+stage	9800.0	3D garage scene
+step	7200.5	Vehicles, crew and equipment from the server
+mod	4100.2	mod_example_big (load)
+step	2600.0	Missions and events
+stage	2300.0	Your tank in the garage
+mod	1250.0	mod_battle_stats (load)
+stage	900.0	Server sends the account
+mod	640.0	mod_example_big (init)
+step	410.0	Prepare vehicle list
+mod	35.0	mod_minimap (load)
